@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Payslip Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-image: url("./assets/Untitled\ design.gif");
+            /* replace with your image path */
+            background-position: center center;
+            /* centers the image */
+            background-size: cover;
+            /* makes it cover the entire div */
+            background-repeat: no-repeat;
+            justify-items: center;
+        }
+
+        .container {
+            max-width: 800px;
+            margin-top: 3%;
+        }
+
+        .form-box {
+            background: rgba(255, 255, 255, 0.2);
+            /* semi-transparent background */
+            backdrop-filter: blur(10px);
+            /* blur effect */
+            -webkit-backdrop-filter: blur(10px);
+            /* Safari support */
+            border-radius: 12px;
+            /* optional rounded corners */
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            /* light border */
+            padding: 40px;
+            /* optional padding */
+            color: #fff;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+
+
+        }
+
+        .preview-box {
+            margin-top: 50px;
+            background-image: url("./assets/bg.png");
+            /* replace with your image path */
+            background-position: center center;
+            /* centers the image */
+            background-size: auto;
+            /* makes it cover the entire div */
+            background-repeat: no-repeat;
+            padding: 50px;
+            border-radius: 10px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+            margin-bottom: 20px;
+        }
+
+        h2 {
+            margin-bottom: 15px;
+        }
+
+        input,
+        button,
+        select {
+            background: rgba(255, 255, 255, 0.2);
+            /* semi-transparent background */
+            backdrop-filter: blur(10px);
+            /* blur effect */
+            -webkit-backdrop-filter: blur(10px);
+            /* Safari support */
+            border-radius: 12px;
+            /* optional rounded corners */
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            /* light border */
+            width: 95%;
+            padding: 10px;
+            margin: 8px 0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button {
+            width: 98%;
+            background: #7f73e3;
+            color: #fff;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #484281;
+        }
+
+        .preview-box {
+            display: none;
+        }
+
+        .payslip {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .payslip h3 {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        table,
+        th,
+        td {
+            border: 1px solid #ccc;
+        }
+
+        th,
+        td {
+            padding: 8px;
+            text-align: left;
+        }
+
+        .logo {
+            display: block;
+            margin: 0 auto 10px;
+            max-width: 120px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <div class="form-box">
+            <h2>Payslip Generator</h2>
+            <input type="text" id="empName" placeholder="Employee Name">
+            <input type="number" id="basicSalary" placeholder="Basic Salary">
+
+            <!-- Month & Year dropdown -->
+            <h4>Select Month & Year:<h4>
+                    <select id="month">
+                        <option value="0">January</option>
+                        <option value="1">February</option>
+                        <option value="2">March</option>
+                        <option value="3">April</option>
+                        <option value="4">May</option>
+                        <option value="5">June</option>
+                        <option value="6">July</option>
+                        <option value="7">August</option>
+                        <option value="8">September</option>
+                        <option value="9">October</option>
+                        <option value="10">November</option>
+                        <option value="11">December</option>
+                    </select>
+                    <input type="number" id="year" placeholder="Year" value="2025">
+
+                    <input type="number" id="presentDays" placeholder="Present Days">
+                    <input type="number" id="halfDays" placeholder="Half Days">
+                    <input type="number" id="absents" placeholder="Absent Days">
+                    <input type="number" id="lates" placeholder="Late Days">
+                    <input type="number" id="paidLeaves" placeholder="Paid Leaves">
+                    <input type="number" id="wfh" placeholder="Work From Home Days">
+                    <input type="number" id="rpk" placeholder="Remaining Previous Month Amount">
+
+                    <button onclick="previewPayslip()">Preview Pay Slip</button>
+        </div>
+
+        <div class="preview-box" id="previewBox">
+            <h2>Preview</h2>
+            <div id="payslipContent" class="payslip"></div>
+            <button onclick="downloadPDF()">Download PDF</button>
+        </div>
+    </div>
+
+    <script>
+        let slipData = {};
+        let logoBase64 = "";
+        let backgroundBase64 = "";
+
+        fetch("./assets/bg.png")
+            .then(res => res.blob())
+            .then(blob => {
+                let reader = new FileReader();
+                reader.onloadend = function () {
+                    backgroundBase64 = reader.result; // now usable in jsPDF
+                }
+                reader.readAsDataURL(blob);
+            });
+
+
+        // Load logo
+        fetch("./assets/logo.png") // replace with your real logo
+            .then(res => res.blob())
+            .then(blob => {
+                let reader = new FileReader();
+                reader.onloadend = function () {
+                    logoBase64 = reader.result;
+                }
+                reader.readAsDataURL(blob);
+            });
+
+        // Function to calculate working days in a month (Mon-Fri)
+        function getWorkingDays(year, month) {
+            let date = new Date(year, month, 1);
+            let count = 0;
+            while (date.getMonth() === month) {
+                let day = date.getDay();
+                if (day !== 0 && day !== 6) { // exclude Saturday(6) and Sunday(0)
+                    count++;
+                }
+                date.setDate(date.getDate() + 1);
+            }
+            return count;
+        }
+
+        function previewPayslip() {
+            let name = document.getElementById("empName").value;
+            let basic = parseFloat(document.getElementById("basicSalary").value);
+            let month = parseInt(document.getElementById("month").value);
+            let year = parseInt(document.getElementById("year").value);
+
+            let totalDays = getWorkingDays(year, month);
+
+            let present = parseFloat(document.getElementById("presentDays").value);
+            let half = parseFloat(document.getElementById("halfDays").value);
+            let absent = parseFloat(document.getElementById("absents").value);
+            let late = parseFloat(document.getElementById("lates").value);
+            let paidLeave = parseFloat(document.getElementById("paidLeaves").value);
+            let wfh = parseFloat(document.getElementById("wfh").value);
+            let rpk = parseFloat(document.getElementById("rpk").value);
+
+            let daysInMonth = new Date(year, month + 1, 0).getDate();
+            let perDay = basic / totalDays;
+
+            // Late rule
+            let lateDeductionDays = Math.floor(late / 3);
+            let lateDeduction = lateDeductionDays * perDay;
+
+            let deductions = (absent * perDay) + (half * perDay * 0.5) + lateDeduction;
+            let netSalary = basic - deductions + rpk ;
+
+            slipData = {
+                name,
+                basic,
+                totalDays,
+                present,
+                half,
+                absent,
+                late,
+                lateDeductionDays,
+                paidLeave,
+                wfh,
+                rpk,
+                deductions,
+                netSalary,
+                month,
+                year
+            };
+
+            let monthName = new Date(year, month).toLocaleString('default', { month: 'long' });
+
+            let html = `
+    <img src="${logoBase64}" alt="Company Logo" class="logo">
+    <h3>Hoopoe Studios<br>Pay Slip</h3>
+    <p><b>Employee:</b> ${name}</p>
+    <p><b>Period:</b> ${monthName} ${year}</p>
+    <table>
+      <tr><th>Basic Salary</th><td>${basic}</td></tr>
+      <tr><th>Total Working Days</th><td>${totalDays}</td></tr>
+      <tr><th>Present Days</th><td>${present}</td></tr>
+      <tr><th>Half Days</th><td>${half}</td></tr>
+      <tr><th>Absent Days</th><td>${absent}</td></tr>
+      <tr><th>Late Days</th><td>${late} (Deduction: ${lateDeductionDays} day(s))</td></tr>
+      <tr><th>Paid Leaves</th><td>${paidLeave}</td></tr>
+      <tr><th>Work From Home</th><td>${wfh}</td></tr>
+      <tr><th>Remaining Previous Month Amount</th><td>${rpk}</td></tr>
+      <tr><th>Deductions</th><td>${deductions.toFixed(2)}</td></tr>
+      <tr><th><b>Net Salary</b></th><td><b>${netSalary.toFixed(2)}</b></td></tr>
+    </table>
+    <br>
+    <p style="text-align:right;"><b>Authorized Signature: ____________________</b></p>
+  `;
+
+            document.getElementById("payslipContent").innerHTML = html;
+            document.getElementById("previewBox").style.display = "block";
+        }
+
+        function downloadPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF("p", "mm", "a4");
+
+            if (logoBase64) {
+                doc.addImage(logoBase64, "PNG", 80, 10, 50, 20);
+            }
+
+            let monthName = new Date(slipData.year, slipData.month).toLocaleString('default', { month: 'long' });
+
+            doc.setFontSize(16);
+            doc.text("Hoopoe Studios - Pay Slip", 70, 40);
+            doc.setFontSize(12);
+
+            doc.text("Employee: " + slipData.name, 20, 60);
+            doc.text("Period: " + monthName + " " + slipData.year, 20, 70);
+
+            let startY = 90;
+            doc.autoTable({
+                startY: startY,
+                head: [['Description', 'Value']],
+                body: [
+                    ['Basic Salary', slipData.basic],
+                    ['Total Working Days', slipData.totalDays],
+                    ['Present Days', slipData.present],
+                    ['Half Days', slipData.half],
+                    ['Absent Days', slipData.absent],
+                    ['Late Days', slipData.late + " (Deduction: " + slipData.lateDeductionDays + " day(s))"],
+                    ['Paid Leaves', slipData.paidLeave],
+                    ['Work From Home', slipData.wfh],
+                    ['Remaining Previous Month Amount', slipData.rpk],
+                    ['Deductions', slipData.deductions.toFixed(2)],
+                    ['Net Salary', slipData.netSalary.toFixed(2)]
+                ],
+            });
+
+            doc.text("Authorized Signature: ____________________", 20, 270);
+
+            doc.save(slipData.name + "_Payslip.pdf");
+        }
+    </script>
+
+    <!-- jsPDF AutoTable plugin for tables -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+
+</body>
+
+</html>
